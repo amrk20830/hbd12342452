@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🎂 انفجار كرتوني - عيد ميلاد</title>
+<style>
+  :root{
+    --bg1:#121428;
+    --bg2:#1a1f3a;
+    --accent:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));font-family:Tahoma, Arial, sans-serif;overflow:hidden}
+  .center{
+    position:relative;
+    width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  }
+  .cake-btn{
+    width:360px; max-width:86vw; cursor:pointer; transform-origin:center center;
+    transition:transform .18s ease;
+    z-index:5;
+  }
+  .cake-btn:active{ transform: scale(.98); }
+  .hint{
+    position:absolute; bottom:8vh; width:100%; text-align:center; color:#fff; opacity:0.9; font-size:18px; z-index:5;
+  }
+  .flash{
+    position:fixed; inset:0; background:#fff; pointer-events:none; opacity:0; z-index:40;
+  }
+  canvas#fx{
+    position:fixed; inset:0; width:100%; height:100%; z-index:30; pointer-events:none;
+  }
+  .bloom{
+    position:fixed; inset:0; pointer-events:none; z-index:35; mix-blend-mode:screen; opacity:0;
+  }
+  .shake{animation:shakeAnim 640ms ease;}
+  @keyframes shakeAnim{
+    0%{transform:translate(0,0)}20%{transform:translate(-12px,6px)}40%{transform:translate(10px,-6px)}60%{transform:translate(-8px,4px)}80%{transform:translate(6px,-3px)}100%{transform:translate(0,0)}
+  }
+  .cake-shadow{
+    position:absolute;width:52%;height:18px;left:24%;bottom:10vh;background:radial-gradient(ellipse at center,rgba(0,0,0,0.5),transparent 60%);filter:blur(8px);z-index:4;
+  }
+</style>
+</head>
+<body>
+  <div class="center" id="root">
+    <div class="cake-wrapper">
+      <svg class="cake-btn" id="cakeBtn" viewBox="0 0 520 420" xmlns="http://www.w3.org/2000/svg" aria-label="Cake">
+        <defs>
+          <linearGradient id="gA" x1="0" x2="1"><stop offset="0" stop-color="#ffd37a"/><stop offset="1" stop-color="#ff9ec4"/></linearGradient>
+          <linearGradient id="gB" x1="0" x2="1"><stop offset="0" stop-color="#fff5f8"/><stop offset="1" stop-color="#ffe6d6"/></linearGradient>
+        </defs>
+        <ellipse cx="260" cy="380" rx="170" ry="30" fill="#f7e9da" opacity="0.95"/>
+        <rect x="120" y="190" width="280" height="120" rx="28" fill="url(#gA)"/>
+        <rect x="160" y="120" width="200" height="90" rx="22" fill="#ffb6c1"/>
+        <rect x="200" y="70" width="120" height="70" rx="18" fill="url(#gB)"/>
+        <path d="M160 140 q40 20 80 6 t80 0 q40 -12 80 8" fill="#ff9ab3" opacity="0.95"/>
+        <g id="candleGroup" transform="translate(260,50)">
+          <rect x="-8" y="-44" width="16" height="44" rx="3" fill="#ffffff"/>
+          <path id="flame" d="M0 -54 q8 8 0 18 q-8 -8 0 -18z" fill="#ffd93b" opacity="0"/>
+          <path d="M0 -66 q10 10 0 20 q-10 -10 0 -20z" fill="#ff7b00" opacity="0"/>
+        </g>
+        <circle cx="200" cy="230" r="6" fill="#6bafc3"/>
+        <circle cx="320" cy="260" r="6" fill="#a56bff"/>
+        <circle cx="240" cy="210" r="5" fill="#fff"/>
+      </svg>
+      <div class="cake-shadow"></div>
+    </div>
+    <div class="hint" id="hint">اضغط على التورتة علشان تشوف المفاجأة 🎉</div>
+    <canvas id="fx"></canvas>
+    <div class="flash" id="flash"></div>
+    <div class="bloom" id="bloom"></div>
+  </div>
+
+<script>
+const canvas = document.getElementById('fx');
+const ctx = canvas.getContext('2d');
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+addEventListener('resize',resize);resize();
+
+const root=document.getElementById('root');
+const cakeBtn=document.getElementById('cakeBtn');
+const hint=document.getElementById('hint');
+const flash=document.getElementById('flash');
+const bloom=document.getElementById('bloom');
+
+let particles=[],confetti=[],animRunning=false;
+function R(min,max){return Math.random()*(max-min)+min}
+class Particle{
+  constructor(x,y,angle,spd,color,size,shape){this.x=x;this.y=y;this.vx=Math.cos(angle)*spd;this.vy=Math.sin(angle)*spd;this.life=0;this.ttl=R(60,140);this.color=color;this.size=size;this.shape=shape;this.rot=R(0,Math.PI*2);this.vr=R(-0.15,0.15);}
+  step(){this.vy+=0.18;this.x+=this.vx;this.y+=this.vy;this.rot+=this.vr;this.life++;}
+  draw(ctx){ctx.save();ctx.translate(this.x,this.y);ctx.rotate(this.rot);ctx.globalAlpha=1-this.life/this.ttl;ctx.fillStyle=this.color;
+    if(this.shape==='circle'){ctx.beginPath();ctx.arc(0,0,this.size,0,Math.PI*2);ctx.fill();}
+    else if(this.shape==='star'){ctx.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const r=i%2?this.size*0.5:this.size;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();}
+    else{ctx.fillRect(-this.size/2,-this.size/2,this.size,this.size*1.5);}
+    ctx.restore();}
+}
+function spawnExplosion(cx,cy){
+  bloom.style.background=`radial-gradient(circle at ${R(30,70)}% ${R(30,70)}%,rgba(255,235,205,0.9),rgba(255,150,200,0.35),rgba(100,180,255,0.12))`;
+  bloom.style.transition='opacity .06s ease';bloom.style.opacity='1';
+  setTimeout(()=>bloom.style.opacity='0',420);
+
+  flash.animate([
+    {opacity: 0},
+    {opacity: 1, offset: 0.1},
+    {opacity: 0}
+  ], {duration: 1200, easing: 'ease-in-out'});
+
+  root.classList.add('shake');setTimeout(()=>root.classList.remove('shake'),680);
+  const colors=['#ff6b6b','#ffd37a','#9bffb8','#6b9eff','#ff9ec4','#fff2ab'];
+  for(let i=0;i<160;i++){const ang=R(0,Math.PI*2);const spd=R(3,12)*(Math.random()<0.5?1:1.6);const size=R(4,12);const shape=Math.random()<0.25?'star':(Math.random()<0.5?'circle':'rect');particles.push(new Particle(cx,cy,ang,spd,colors[Math.floor(R(0,colors.length))],size,shape));}
+  for(let i=0;i<120;i++){const startX=R(0,canvas.width);const startY=R(-100,-10);const ang=R(Math.PI/2-0.8,Math.PI/2+0.8);const spd=R(1,3);confetti.push(new Particle(startX,startY,ang,spd,colors[Math.floor(R(0,colors.length))],R(6,12),'rect'));}
+
+  if(!animRunning){animRunning=true;requestAnimationFrame(loop);}
+  playCartoonExplosion();
+  setTimeout(showCelebration,1300);
+}
+function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.step();p.draw(ctx);if(p.life>p.ttl)particles.splice(i,1);}
+  for(let i=confetti.length-1;i>=0;i--){const c=confetti[i];c.vx*=0.995;c.vy+=0.06;c.step();c.draw(ctx);if(c.y>canvas.height+200)confetti.splice(i,1);}
+  if(particles.length>0||confetti.length>0){requestAnimationFrame(loop);}else{animRunning=false;}
+}
+let audioCtx=null;
+function ensureAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();}
+function playCartoonExplosion(){
+  ensureAudio();const ctxA=audioCtx;const now=ctxA.currentTime;
+  const bufferSize=ctxA.sampleRate*1.0;const noiseBuffer=ctxA.createBuffer(1,bufferSize,ctxA.sampleRate);const data=noiseBuffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){data[i]=(Math.random()*2-1)*Math.exp(-i/(ctxA.sampleRate*0.25));}
+  const noise=ctxA.createBufferSource();noise.buffer=noiseBuffer;
+  const noiseFilter=ctxA.createBiquadFilter();noiseFilter.type='bandpass';noiseFilter.frequency.value=1200;
+  noise.connect(noiseFilter).connect(ctxA.destination);
+  const noiseGain=ctxA.createGain();noiseFilter.connect(noiseGain);noiseGain.connect(ctxA.destination);
+  noiseGain.gain.setValueAtTime(0.0001,now);noiseGain.gain.exponentialRampToValueAtTime(0.9,now+0.005);noiseGain.gain.exponentialRampToValueAtTime(0.001,now+0.9);
+  const osc=ctxA.createOscillator();const oscGain=ctxA.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(120,now);osc.frequency.exponentialRampToValueAtTime(40,now+0.9);
+  oscGain.gain.setValueAtTime(0.0001,now);oscGain.gain.exponentialRampToValueAtTime(0.9,now+0.02);oscGain.gain.exponentialRampToValueAtTime(0.0001,now+1.2);
+  const lowFilter=ctxA.createBiquadFilter();lowFilter.type='lowpass';lowFilter.frequency.setValueAtTime(900,now);lowFilter.frequency.exponentialRampToValueAtTime(120,now+0.8);
+  noise.start(now);noise.stop(now+1.1);osc.connect(lowFilter);lowFilter.connect(oscGain);oscGain.connect(ctxA.destination);osc.start(now);osc.stop(now+1.1);
+  const sparkle=ctxA.createOscillator();const sGain=ctxA.createGain();sparkle.type='triangle';
+  sparkle.frequency.setValueAtTime(1200,now);sparkle.frequency.exponentialRampToValueAtTime(2200,now+0.08);
+  sGain.gain.setValueAtTime(0.001,now);sGain.gain.exponentialRampToValueAtTime(0.25,now+0.01);sGain.gain.exponentialRampToValueAtTime(0.0001,now+0.25);
+  sparkle.connect(sGain);sGain.connect(ctxA.destination);sparkle.start(now);sparkle.stop(now+0.3);
+}
+let triggered=false;
+cakeBtn.addEventListener('click',ev=>{
+  if(triggered)return;triggered=true;hint.style.opacity=0;
+  const rect=cakeBtn.getBoundingClientRect();
+  const cx=rect.left+rect.width/2+R(-40,40);
+  const cy=rect.top+rect.height/2+R(-20,20);
+  const flame=document.getElementById('flame');flame.style.transition='opacity .18s';flame.style.opacity=1;
+  for(let i=0;i<16;i++){setTimeout(()=>spawnMiniSpark(cx+R(-40,40),cy+R(-20,20)),i*28);}
+  setTimeout(()=>spawnExplosion(cx,cy),220);
+});
+function spawnMiniSpark(x,y){
+  const c=new Particle(x,y,R(0,Math.PI*2),R(2,7),'#fff',R(2,6),Math.random()<0.4?'circle':'rect');
+  particles.push(c);if(!animRunning){animRunning=true;requestAnimationFrame(loop);}
+}
+
+/* ===== شاشة البالونات بعد الانفجار ===== */
+function showCelebration(){
+  document.body.innerHTML=`
+    <div style="position:fixed;inset:0;background:linear-gradient(180deg,#ffb6c1,#ffe6d6);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-direction:column;">
+      <h1 style="font-size:60px;color:#fff;text-shadow:0 0 10px #ff4081;">🎈 Happy Birthday To You 🎉</h1>
+      <span style="position:absolute;bottom:20px;left:30px;font-size:24px;color:#000;opacity:0.8;">Amr Osama</span>
+      <canvas id="balloons" style="position:fixed;inset:0;z-index:-1;"></canvas>
+    </div>`;
+  const canvas=document.getElementById('balloons');
+  const ctx=canvas.getContext('2d');
+  function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+  addEventListener('resize',resize);resize();
+  const colors=['#ff6b6b','#ffd93b','#6b9eff','#9bffb8','#ff9ec4','#fff2ab'];
+  let balls=Array.from({length:50},()=>({x:Math.random()*canvas.width,y:canvas.height+Math.random()*canvas.height,r:Math.random()*20+20,color:colors[Math.floor(Math.random()*colors.length)],speed:Math.random()*1.5+0.5}));
+  function loop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(const b of balls){
+      ctx.beginPath();ctx.fillStyle=b.color;
+      ctx.ellipse(b.x,b.y,b.r*0.8,b.r,0,0,Math.PI*2);ctx.fill();
+      b.y-=b.speed;if(b.y<-50)b.y=canvas.height+50;
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+</script>
+</body>
+</html>
